@@ -133,6 +133,9 @@ const NO_GUSTARON = ['¿No te', 'gustaron?', 'A mí sí :('], ESPERA_ROSA = .55,
 // Temporada de nieve: del primer día al último (día/mes), contándolos a los dos
 const NIEVA = ['20/12', '05/01'];
 
+// Lo que sale después del "¡Feliz AÑO!"
+const OTRO_ANIO = ['Otro año', 'juntos,', 'y los que', 'faltan ♥'];
+
 // Si no entra: con GRIS días sin venir se pone gris; con TELARANAS, además le salen telarañas y una arañita
 const GRIS = 1, TELARANAS = 5, OLVIDADO = 'Me tenías olvidado…';
 
@@ -1043,10 +1046,12 @@ const lanzar = (ox, oy, lineas, { tono = [1, .8, .38], cohetes = 5, oscuro = .68
   palabraFuego(lineas.join('')); const k = document.createElement('canvas'); k.width = cols; k.height = filas;
   const x = k.getContext('2d', { willReadFrequently: true }), ancho = Math.min(W * (cabe && lineas.length > 1 ? cabe : lineas.some(l => l.length > 9) ? .92 : .8), H * .85); x.scale(1 / cw, 1 / ch); x.font = '700 100px Dancing, cursive';
   const letra = Math.min(100 * ancho / Math.max(...lineas.map(l => x.measureText(l).width)), H * .3); x.font = `700 ${letra}px Dancing, cursive`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
-  const alto = letra * 1.02, y0 = H * altura - alto * (lineas.length - 1) / 2; x.strokeStyle = '#fff'; x.lineJoin = x.lineCap = 'round'; x.lineWidth = letra * grueso; lineas.forEach((l, i) => { x.fillText(l, W / 2, y0 + i * alto); if (grueso) x.strokeText(l, W / 2, y0 + i * alto); });
+  const alto = letra * 1.02, y0 = H * altura - alto * (lineas.length - 1) / 2; x.strokeStyle = '#fff'; x.lineJoin = x.lineCap = 'round'; x.lineWidth = letra * grueso; lineas.forEach((l, i) => { const y = y0 + i * alto; let cx = W / 2;
+    if (l.endsWith(' ♥')) { l = l.slice(0, -2); const a = letra * .34, sep = letra * .16, w = x.measureText(l).width, hx = W / 2 + (w + sep) / 2; cx -= sep / 2 + a; x.beginPath(); x.moveTo(hx, y + a * .95); x.bezierCurveTo(hx - a * 1.75, y - a * .25, hx - a * .8, y - a * 1.35, hx, y - a * .45); x.bezierCurveTo(hx + a * .8, y - a * 1.35, hx + a * 1.75, y - a * .25, hx, y + a * .95); x.fillStyle = '#f00'; x.fill(); x.fillStyle = '#fff'; }      // el corazón va dibujado, para que salga igual en todos los teléfonos
+    x.fillText(l, cx, y); if (grueso) x.strokeText(l, cx, y); });
   const px = x.getImageData(0, 0, cols, filas).data, ch1 = []; const R = Math.min(W, H) * .5;
   for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) if (px[(j * cols + i) * 4 + 3] > 105) { const a = al(0, TAU), v = R * Math.sqrt(al(.03, 1));
-    ch1.push({ ox, oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, x: (i + .5) * cw, y: (j + .5) * ch, tarda: (Math.round(((j + .5) * ch - y0) / alto) + (i * cw - W / 2) / ancho + .5) / lineas.length * .95 + al(0, .1), azar: al(0, 1), c: ORITOS[Math.floor(al(0, 4))], t0: 0, rumbo: al(0, TAU) }); }
+    ch1.push({ ox, oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, x: (i + .5) * cw, y: (j + .5) * ch, tarda: (Math.round(((j + .5) * ch - y0) / alto) + (i * cw - W / 2) / ancho + .5) / lineas.length * .95 + al(0, .1), azar: al(0, 1), c: ORITOS[Math.floor(al(0, 4))], rojo: px[(j * cols + i) * 4 + 1] < 90, t0: 0, rumbo: al(0, TAU) }); }
   const COHETES = [[1, .35, .55], [.75, .5, 1], [1, .75, .25], [1, .25, .3], [.5, .85, 1]];
   for (let n = 0; n < cohetes; n++) { const bx = W * al(.15, .85), by = H * al(.1, .5), t0 = .3 + n * 2.1 / Math.max(5, cohetes) * (cohetes > 7 ? 1.6 : 1), fuerza = R * al(.4, .65);
     for (let i = 0; i < 110; i++) { const a = al(0, TAU), v = fuerza * Math.sqrt(al(.25, 1)); ch1.push({ ox: bx, oy: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, tarda: -1, azar: al(0, 1), c: COHETES[n % 5], t0 }); } }
@@ -1343,13 +1348,14 @@ const moverRosas = (t, dt) => {
 };
 
 // ---------------------------------------------------------------  las mariposas platican
+const brindando = t => fiesta?.que === "nuevo" && (!fiesta.luego || t - fiesta.luego < 14);      // que no interrumpan el Año Nuevo
 let habla = null, proximo = 13, bolsa = [], bolsaDe = null;
 const callar = (t, espera = 0) => { habla = null; proximo = t + (espera || al(...CADA_CUANTO)); $('globo').hidden = true; };
 const platicar = (t, dt) => {
   const h = horaMx(), noche = h >= DESVELO[0] || h < DESVELO[1], lista = noche ? MENSAJES.desvelo : MENSAJES.dia, ve = m => m.sale && m.en && m.en[0] > W * .06 && m.en[0] < W * .94;
-  if (habla) { const { m } = habla; if (t > habla.hasta || yaCasi || ocupado() || !['posada', 'vuela', 'llega', 'baja'].includes(m.modo) || !ve(m) || m.p[2] < .3) return callar(t);
+  if (habla) { const { m } = habla; if (t > habla.hasta || yaCasi || brindando(t) || ocupado() || !['posada', 'vuela', 'llega', 'baja'].includes(m.modo) || !ve(m) || m.p[2] < .3) return callar(t);
     const g = $('globo'), k = lienzo.clientWidth / W, x = m.en[0] * k, y = m.en[1] * k, w = habla.w / 2 + 10, X = lim(x, w, lienzo.clientWidth - w); g.style.left = `${X}px`; g.style.top = `${Math.max(y - 30, habla.h + 12)}px`; g.style.setProperty('--cola', `${x - X}px`); return; }
-  if (t < proximo || yaCasi || !lista.length || ocupado() || amor || miedo > .3 || dorada.activa || suya.loca || (h >= A_DORMIR && h < DESVELO[0])) return;      // de 8 a 10 duermen calladas
+  if (t < proximo || yaCasi || brindando(t) || !lista.length || ocupado() || amor || miedo > .3 || dorada.activa || suya.loca || (h >= A_DORMIR && h < DESVELO[0])) return;      // de 8 a 10 duermen calladas
   const c = mariposas.filter(m => ve(m) && m.modo === 'posada' && rosa(m.rosa).n[2] > .3), m = c.length ? c[Math.floor(Math.random() * c.length)] : t > proximo + 7 ? mariposas.find(m => ve(m) && m.modo === 'vuela' && m.p[2] > 1.4 && m.p[0] * m.v[0] < 0) : null; if (!m) return;
   if (bolsaDe !== lista || !bolsa.length) { const ultimo = bolsaDe === lista ? bolsa.ultimo : null; bolsa = lista.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); if (bolsa.length > 1 && bolsa.at(-1) === ultimo) bolsa.unshift(bolsa.pop()); bolsaDe = lista; }      // no repite hasta decirlos todos
   const x = bolsa.pop(); bolsa.ultimo = x; const dura = 3.4 + x.length * .085, g = $('globo'); { const partes = x.split(/(>?:[()\/D]|🙄)/u).filter(y => y.trim()); $('dicho').replaceChildren(...partes.map(y => { const i = document.createElement('span'); i.textContent = y; if (/^>?:|🙄/u.test(y)) i.className = y === '🙄' ? 'cara ojos' : y[0] === '>' && y !== '>:D' ? 'cara enojo' : 'cara'; return i; })); g.classList.toggle('sola', partes.length === 1 && $('dicho').firstChild.className.startsWith('cara')); } g.hidden = false; habla = { m, x, hasta: t + dura, w: g.offsetWidth, h: g.offsetHeight }; m.despierta = t + dura; if (m.modo === 'posada') m.hasta = Math.max(m.hasta, t + dura + .5);
@@ -1422,6 +1428,8 @@ const festejar = (t, dt) => {
   nevando = lim(nevando + (esTemporada && !tormenta && !tormentaPend && !juego ? dt / 3 : -dt / 1.5)); contarAtras(t); if (!fiesta) return; const F = fiesta, puede = !triste && !tormenta && !tormentaPend && !juego && t > 3; F.fuerza = lim(F.fuerza + (puede ? dt / 2 : -dt / 1.2)); if (puede && F.A.llega && !F.llego) { F.llego = true; F.A.llega(); }
   if (!F.visto && !yaCasi && F.dice.length && (t > 7.5 || F.yaMero) && !ocupado()) { F.visto = true; const l = W / H < .8 || F.dice.length < 2 ? F.dice : [F.dice.join(' ')]; lanzar(W / 2, H * .5, l, { cohetes: F.A.cohetes ?? 5, dura: 2.8, tono: F.que === 'brujas' ? [1, .62, .25] : F.que === 'navidad' ? [1, .9, .7] : undefined }); }
   F.A.mueve?.(t, dt); volarParvada(t, dt, F.fuerza);
+  if (F.que === 'nuevo' && F.visto && F.fuerza > .9) { if (fuego || ocupado()) { if (!F.luego) F.espera = t; } else if (!F.luego && t - (F.espera || t) > .35) { F.luego = t; lanzar(W / 2, H * .5, W / H < .8 ? OTRO_ANIO : [OTRO_ANIO.slice(0, 2).join(' '), OTRO_ANIO.slice(2).join(' ')], { cohetes: 3, dura: 4.6, tono: [1, .86, .6], oscuro: .72, grueso: .022 }); }
+    if (F.luego && (F.lluvia || 0) < 4 && t - F.luego > 2.9 + (F.lluvia || 0) * .9) { F.lluvia = (F.lluvia || 0) + 1; estallarCorazones(W * al(.2, .8), H * al(.2, .75)); } }
 };
 // Los últimos 10 segundos del año
 let ultimoNumero = 0, yaCasi = false;
@@ -1461,7 +1469,7 @@ const chispear = fija => {
       const k = suave((e - .7 - g.tarda) / 1.05), fin = lim((e - FORMA - fuego.dura - g.azar * .7) / 1.7);
       x = mez(x, g.x, k); y = mez(y, g.y, k); luz = mez(.55 + .45 * Math.sin(e * 24 + g.azar * 40), .86 + .14 * Math.sin(e * 5 + g.azar * 30), k) * (1 - fin) ** 1.5;
       if (fin) { x += Math.cos(g.rumbo) * fin * W * .07; y += (Math.sin(g.rumbo) * .05 - .06) * fin * H; }
-      c = [mez(c[0], fuego.tono[0], k), mez(c[1], fuego.tono[1], k), mez(c[2], fuego.tono[2], k)];
+      c = mez3(c, g.rojo ? [1, .16, .3] : fuego.tono, k);
     }
     pon(x / W * 2 - 1, 1 - y / H * 2, 0, 0, c, luz, g.tarda < 0 ? POLVO : FUEGO);
   }
